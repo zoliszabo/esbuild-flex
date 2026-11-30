@@ -136,8 +136,16 @@ async function build(options = {}) {
             logger.log(); // Leave one empty line.
             logger.log('[WATCH MODE] Starting watch mode...');
             await Promise.all(contexts.map(ctx => ctx.watch()));
-            watching = true;
             logger.info('[WATCH MODE] Started. Watching for changes...');
+            watching = true;
+
+            let disposal;
+            return {
+                dispose() {
+                    disposal ??= Promise.all(contexts.map(ctx => ctx.dispose())).then(() => {});
+                    return disposal;
+                },
+            };
         }
     } finally {
         // Successful watches stay alive; failed builds and watch setup must release their contexts.

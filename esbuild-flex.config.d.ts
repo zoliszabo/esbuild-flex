@@ -157,7 +157,21 @@ export interface FlexConfig extends Omit<BuildOptions, 'entryPoints'> {
 }
 
 /**
+ * Handle returned after watch mode starts.
+ */
+export interface WatchHandle {
+  /**
+   * Stop watching all selected groups and release their contexts.
+   * Waits for active builds and callbacks to finish. Repeated calls are safe.
+   * Call from outside build callbacks to avoid waiting on the current callback.
+   */
+  dispose(): Promise<void>;
+}
+
+/**
  * Programmatic build API
  * @param options - Build options including callbacks
  */
-export function build(options?: BuildApiOptions): Promise<void>;
+export function build(options: BuildApiOptions & { watch: true }): Promise<WatchHandle>;
+export function build(options?: BuildApiOptions & { watch?: false }): Promise<void>;
+export function build(options: BuildApiOptions): Promise<WatchHandle | void>;

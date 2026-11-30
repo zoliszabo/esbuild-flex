@@ -14,7 +14,7 @@ async function watchWithCallbacks() {
 
     let buildCount = 0;
 
-    await build({
+    const watcher = await build({
         configFile: './esbuild-flex.config.js',
         watch: true,
 
@@ -38,6 +38,15 @@ async function watchWithCallbacks() {
             }
         }
     });
+
+    const stop = () => {
+        watcher.dispose().catch(error => {
+            console.error('Failed to stop watching:', error);
+            process.exitCode = 1;
+        });
+    };
+    process.once('SIGINT', stop);
+    process.once('SIGTERM', stop);
 
     console.log('\n[WATCH] Watching for changes... (Press Ctrl+C to stop)');
 }

@@ -10,7 +10,7 @@ test('inline watch builds initially, rebuilds dependencies, and recovers from er
         'static.js': 'console.log("unchanged")',
     }, async project => {
         const child = await project.api(`
-            await build({
+            const watcher = await build({
                 config: { bundle: true, groups: [
                     { name: 'app', entryPoints: ['app.js'], outfile: 'dist/app.js' },
                     { name: 'static', entryPoints: ['static.js'], outfile: 'dist/static.js' }
@@ -25,6 +25,14 @@ test('inline watch builds initially, rebuilds dependencies, and recovers from er
                     process.send({ event: 'end', group: group.name, errors: result.errors.length });
                 },
                 onAllBuildsComplete() { process.send({ event: 'all' }); }
+            });
+            process.on('message', async message => {
+                if (message === 'dispose') {
+                    await Promise.all([watcher.dispose(), watcher.dispose()]);
+                    await watcher.dispose();
+                    process.send({ event: 'disposed' });
+                    process.disconnect();
+                }
             });
             process.send({ event: 'watching' });
         `, { ipc: true, timeout: 45000 });
@@ -57,6 +65,43 @@ test('inline watch builds initially, rebuilds dependencies, and recovers from er
         const result = await project.start(process.execPath, ['dist/app.js']).done;
         success(result);
         assert.equal(result.stdout.trim(), 'recovered');
+
+        child.child.send('dispose');
+        await child.waitFor(() => child.messages.some(message => message.event === 'disposed'));
+        success(await child.done);
+        await project.write('value.js', 'export const value = "after disposal";');
+        await project.write('static.js', 'console.log("after disposal")');
+        assert.match(await project.read('dist/app.js'), /recovered/);
+        assert.equal(await project.read('dist/static.js'), staticOutput);
+    });
+});
+
+test('watch disposal waits for an active asynchronous callback to finish', async () => {
+    await withProject({ 'app.js': 'console.log(42)' }, async project => {
+        const child = await project.api(`
+            let signalStarted;
+            const started = new Promise(resolve => { signalStarted = resolve; });
+            let release;
+            const gate = new Promise(resolve => { release = resolve; });
+            let callbackFinished = false;
+            const watcher = await build({
+                config: { groups: [{ entryPoints: ['app.js'], outfile: 'dist/app.js' }] },
+                watch: true,
+                async onBuildEnd() {
+                    signalStarted();
+                    await gate;
+                    callbackFinished = true;
+                }
+            });
+            await started;
+            const disposed = watcher.dispose().then(() => {
+                assert.equal(callbackFinished, true);
+            });
+            release();
+            await disposed;
+            await fs.access('dist/app.js');
+        `);
+        success(await child.done);
     });
 });
 

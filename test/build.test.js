@@ -5,7 +5,7 @@ const { success, withProject } = require('./helpers');
 test('inline config builds without a config file and supports defaults, overrides, and tags', async () => {
     await withProject({ 'app.ts': 'const value: number = 42; console.log(FLAVOR, value);' }, async project => {
         const child = await project.api(`
-            await build({
+            const completed = await build({
                 config: {
                     bundle: true,
                     define: { FLAVOR: '"global"' },
@@ -19,6 +19,7 @@ test('inline config builds without a config file and supports defaults, override
                 tags: ['selected'],
                 onAllBuildsComplete(results) { assert.equal(results.length, 2); }
             });
+            assert.equal(completed, undefined);
         `);
         success(await child.done);
         for (const [file, expected] of [['global', 'global 42'], ['override', 'group 42']]) {

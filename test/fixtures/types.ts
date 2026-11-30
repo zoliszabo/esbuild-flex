@@ -1,4 +1,4 @@
-import { build, FlexConfig, FlexGroup, BuildApiOptions } from '../../esbuild-flex.config';
+import { build, FlexConfig, FlexGroup, BuildApiOptions, WatchHandle } from '../../esbuild-flex.config';
 // @ts-expect-error the package does not export a default configuration
 import defaultConfig from '../../esbuild-flex.config';
 import { BuildOptions } from 'esbuild';
@@ -32,10 +32,19 @@ const apiOptions: BuildApiOptions = {
     async onBuildEnd(group, result) { const name = group.name; const errors = result.errors; void [name, errors]; },
     async onAllBuildsComplete(results) { results.forEach(({ group, result }) => { void [group.tags, result.metafile]; }); },
 };
-const result: Promise<void> = build(apiOptions);
+const result: Promise<WatchHandle | void> = build(apiOptions);
 const inlineOptions: BuildApiOptions = { config, tags: ['dev'] };
-const inlineResult: Promise<void> = build(inlineOptions);
-void [result, inlineResult, defaultConfig];
+const inlineResult: Promise<WatchHandle | void> = build(inlineOptions);
+const watched: Promise<WatchHandle> = build({ config, watch: true });
+watched.then(watcher => {
+    const disposed: Promise<void> = watcher.dispose();
+    void disposed;
+});
+const once: Promise<void> = build({ config });
+const explicitOnce: Promise<void> = build({ config, watch: false });
+const defaultOnce: Promise<void> = build();
+const maybeWatch: Promise<WatchHandle | void> = build({ config, watch: Math.random() > 0.5 });
+void [result, inlineResult, once, explicitOnce, defaultOnce, maybeWatch, defaultConfig];
 
 // Ensure declaration checking is active and still rejects invalid consumer options.
 // @ts-expect-error tags must be an array
@@ -48,4 +57,8 @@ const invalidConfigFile: BuildApiOptions = { configFile: 42 };
 const invalidConfigPath: BuildApiOptions = { configPath: 'custom.config.cjs' };
 // @ts-expect-error inline config must include groups
 const invalidInlineConfig: BuildApiOptions = { config: { minify: true } };
-void [invalidGroup, invalidConfig, invalidConfigFile, invalidConfigPath, invalidInlineConfig];
+// @ts-expect-error watch mode returns a handle
+const invalidWatchResult: Promise<void> = build({ config, watch: true });
+// @ts-expect-error one-time builds do not return a handle
+const invalidOnceResult: Promise<WatchHandle> = build({ config, watch: false });
+void [invalidGroup, invalidConfig, invalidConfigFile, invalidConfigPath, invalidInlineConfig, invalidWatchResult, invalidOnceResult];

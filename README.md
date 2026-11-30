@@ -197,10 +197,18 @@ Relative entry points and output paths use the current working directory. Set `a
 const { build } = require('@zoliszabo/esbuild-flex');
 
 async function startWatching() {
-    await build({
+    const watcher = await build({
         configFile: './esbuild-flex.config.js',
         watch: true
     });
+    const stop = () => {
+        watcher.dispose().catch(error => {
+            console.error('Failed to stop watching:', error);
+            process.exitCode = 1;
+        });
+    };
+    process.once('SIGINT', stop);
+    process.once('SIGTERM', stop);
     console.log('Watching for changes...');
 }
 
@@ -340,9 +348,11 @@ The `build()` function accepts an options object with the following properties:
 
 Supply either `config` or `configFile`, or omit both to use the default config file. Supplying both rejects the promise.
 
-`build()` returns `Promise<void>`. In non-watch mode it resolves after all groups and callbacks finish, or rejects if configuration loading, validation, a build, or a callback fails. Build results are available through callbacks.
+In non-watch mode, `build()` returns `Promise<void>`. It resolves after all groups and callbacks finish, or rejects if configuration loading, validation, a build, or a callback fails. Build results are available through callbacks.
 
-In watch mode, the promise resolves after watching is set up; initial builds and subsequent rebuilds report their results through `onBuildEnd`.
+With `watch: true`, `build()` returns `Promise<WatchHandle>`. It resolves after watching is set up; initial builds and subsequent rebuilds report their results through `onBuildEnd`. If the `watch` option is a variable boolean, the return type is `Promise<WatchHandle | void>`.
+
+Call `await watcher.dispose()` to stop watching all selected groups and release their resources. Disposal waits for active builds and callbacks to finish. Repeated calls are safe, including concurrent calls. Call it from outside `onBuildStart` and `onBuildEnd`, since disposal waits for those callbacks to complete.
 
 ### CLI vs Programmatic API: When to Use Which?
 

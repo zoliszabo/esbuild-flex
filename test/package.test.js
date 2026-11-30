@@ -50,6 +50,10 @@ test('packed package installs and builds normally and without optional dependenc
                         await build({ config: {
                             groups: [{ entryPoints: ['app.ts'], outfile: 'dist/inline.js', bundle: true }]
                         } });
+                        const watcher = await build({ watch: true, config: {
+                            groups: [{ entryPoints: ['app.ts'], outfile: 'dist/watch.js', bundle: true }]
+                        } });
+                        await watcher.dispose();
                     }
                     smoke().catch(error => { console.error(error); process.exitCode = 1; });
                 `,

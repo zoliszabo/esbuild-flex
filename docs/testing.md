@@ -41,6 +41,8 @@ compiler transformations and esbuild's internal binary layout belong to upstream
   partial watch setup.
 - Initial watch builds, dependency edits, error recovery, unaffected groups,
   per-build callbacks, and CLI watch/tag filtering.
+- Watch handles dispose all selected groups, allow repeated/concurrent disposal,
+  wait for active callbacks, and release the process without forced termination.
 - Public declarations checked against the installed esbuild types, including
   invalid consumer options that must remain type errors.
 - Explicit `allowOverwrite` option forwarding.
