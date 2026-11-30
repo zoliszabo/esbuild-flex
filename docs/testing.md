@@ -104,5 +104,12 @@ builds left contexts alive. The wrapper now copies groups and plugin arrays and
 disposes contexts when builds or watch setup fail. Regression tests cover these
 behaviors.
 
-macOS and Windows results remain pending until the workflow runs on GitHub.
-The dependency range remains unchanged pending review of compatibility evidence.
+The maintainer confirmed that all jobs in the GitHub compatibility workflow
+passed, including macOS and Windows. With that checkpoint complete, the supported
+esbuild range is `>=0.22.0 <0.29.0`.
+
+After widening the range, a clean `npm ci` installed locked esbuild 0.28.2 and all
+22 wrapper tests passed on Node 22.23.3. Both package-install modes passed as
+well. An additional fresh consumer installed the packed package without
+dependency overrides, resolved esbuild 0.28.2, and built and executed its output
+successfully.
