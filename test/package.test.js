@@ -39,10 +39,16 @@ test('packed package installs and builds normally and without optional dependenc
                 'smoke.cjs': `
                     const assert = require('node:assert/strict');
                     const { build } = require(${JSON.stringify(name)});
-                    build({ configPath: './api.config.cjs', onAllBuildsComplete(results) {
-                        assert.equal(results.length, 1);
-                        assert.equal(results[0].result.errors.length, 0);
-                    } }).catch(error => { console.error(error); process.exitCode = 1; });
+                    async function smoke() {
+                        await build({ configFile: './api.config.cjs', onAllBuildsComplete(results) {
+                            assert.equal(results.length, 1);
+                            assert.equal(results[0].result.errors.length, 0);
+                        } });
+                        await build({ config: {
+                            groups: [{ entryPoints: ['app.ts'], outfile: 'dist/inline.js', bundle: true }]
+                        } });
+                    }
+                    smoke().catch(error => { console.error(error); process.exitCode = 1; });
                 `,
             }, async consumer => {
                 const installed = await consumer.start(process.execPath, [
@@ -54,7 +60,7 @@ test('packed package installs and builds normally and without optional dependenc
                 const wrapperRequire = createRequire(consumerRequire.resolve(name));
                 assert.equal(wrapperRequire('esbuild/package.json').version, esbuildVersion);
                 success(await consumer.start(process.execPath, [npmCli, 'run', 'smoke'], { timeout: 30000 }).done);
-                for (const filename of ['dist/cli.js', 'dist/api.js']) {
+                for (const filename of ['dist/cli.js', 'dist/api.js', 'dist/inline.js']) {
                     const output = await consumer.start(process.execPath, [filename]).done;
                     success(output);
                     assert.equal(output.stdout.trim(), '42');

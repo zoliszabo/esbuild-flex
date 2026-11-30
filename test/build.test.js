@@ -2,6 +2,55 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { success, withProject } = require('./helpers');
 
+test('inline config builds without a config file and supports defaults, overrides, and tags', async () => {
+    await withProject({ 'app.ts': 'const value: number = 42; console.log(FLAVOR, value);' }, async project => {
+        const child = await project.api(`
+            await build({
+                config: {
+                    bundle: true,
+                    define: { FLAVOR: '"global"' },
+                    groups: [
+                        { tags: ['selected'], entryPoints: ['app.ts'], outfile: 'dist/global.js' },
+                        { tags: ['selected'], entryPoints: ['app.ts'], outfile: 'dist/override.js',
+                          define: { FLAVOR: '"group"' } },
+                        { tags: ['excluded'], entryPoints: ['missing.ts'], outfile: 'dist/excluded.js' }
+                    ]
+                },
+                tags: ['selected'],
+                onAllBuildsComplete(results) { assert.equal(results.length, 2); }
+            });
+        `);
+        success(await child.done);
+        for (const [file, expected] of [['global', 'global 42'], ['override', 'group 42']]) {
+            const result = await project.start(process.execPath, ['dist/' + file + '.js']).done;
+            success(result);
+            assert.equal(result.stdout.trim(), expected);
+        }
+        assert.equal(await project.exists('dist/excluded.js'), false);
+    });
+});
+
+for (const absolute of [false, true]) {
+    test(`API configFile selects a custom config using ${absolute ? 'an absolute' : 'a relative'} path`, async () => {
+        await withProject({ 'app.js': 'console.log("selected")' }, async project => {
+            await project.config(`groups: [{ entryPoints: ['app.js'], outfile: 'dist/default.js' }]`);
+            await project.config(`groups: [{ name: 'selected', entryPoints: ['app.js'], outfile: 'dist/selected.js' }]`, 'custom.config.cjs');
+            const configFile = absolute ? project.path('custom.config.cjs') : './custom.config.cjs';
+            const child = await project.api(`
+                await build({ configFile: ${JSON.stringify(configFile)}, onAllBuildsComplete(results) {
+                    assert.equal(results.length, 1);
+                    assert.equal(results[0].group.name, 'selected');
+                } });
+            `);
+            success(await child.done);
+            assert.equal(await project.exists('dist/default.js'), false);
+            const result = await project.start(process.execPath, ['dist/selected.js']).done;
+            success(result);
+            assert.equal(result.stdout.trim(), 'selected');
+        });
+    });
+}
+
 test('builds multiple JS/TS and CSS groups with global defaults and group overrides', async () => {
     await withProject({
         'src/value.ts': 'export const value: number = 42;',
@@ -64,7 +113,7 @@ test('CLI custom config and tags build only matching groups', async () => {
     });
 });
 
-test('shared plugins and async callbacks run once per group, without mutating config', async () => {
+test('shared plugins and async callbacks run once per group, without mutating reusable inline config', async () => {
     await withProject({ 'app.js': 'import { value } from "virtual:value"; console.log(value)' }, async project => {
         await project.config(`
             bundle: true,
@@ -84,6 +133,7 @@ test('shared plugins and async callbacks run once per group, without mutating co
             const config = require('./esbuild-flex.config.js');
             const events = [];
             await build({
+                config,
                 onBuildStart: async group => {
                     await delay(5);
                     events.push('start:' + group.name);
@@ -103,8 +153,8 @@ test('shared plugins and async callbacks run once per group, without mutating co
             });
             assert.deepEqual(events, ['start:first', 'end:first', 'start:second', 'end:second', 'all']);
             assert.equal(config.plugins.length, 1);
-            // Loading the cached config again must remain usable.
-            await build();
+            // The same inline config must remain usable on subsequent builds.
+            await build({ config });
             assert.equal(config.plugins.length, 1);
         `);
         success(await child.done);

@@ -38,10 +38,10 @@ if (verbose && silent) {
 }
 
 // Parse --config= argument
-let configPath;
+let configFile;
 const configArg = args.find(arg => arg.startsWith('--config='));
 if (configArg) {
-    configPath = configArg.split('=')[1];
+    configFile = configArg.split('=')[1];
 }
 
 // Parse --tags= argument
@@ -61,7 +61,7 @@ setLogger(consoleLogger());
 setLoggerVerbosity(silent ? VERBOSITY_SILENT : (verbose ? VERBOSITY_VERBOSE : VERBOSITY_NORMAL));
 
 // Run build and handle errors
-build({ watch, configPath, tags }).catch(err => {
+build({ watch, configFile, tags }).catch(err => {
     logger.error('Fatal build error:', err);
     process.exit(1);
 });

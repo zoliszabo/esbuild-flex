@@ -31,7 +31,7 @@ function loadConfig(configPath) {
  * @throws {Error} If validation fails
  */
 function validateConfig(config) {
-    if (!config.groups || !Array.isArray(config.groups) || config.groups.length === 0) {
+    if (!config || !config.groups || !Array.isArray(config.groups) || config.groups.length === 0) {
         throw new Error('Config validation failed: config.groups must be a non-empty array');
     }
 

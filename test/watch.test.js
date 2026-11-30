@@ -3,18 +3,18 @@ const test = require('node:test');
 const path = require('node:path');
 const { root, success, withProject } = require('./helpers');
 
-test('watch builds initially, rebuilds dependencies, and recovers from errors', async () => {
+test('inline watch builds initially, rebuilds dependencies, and recovers from errors', async () => {
     await withProject({
         'app.js': 'import { value } from "./value.js"; console.log(value)',
         'value.js': 'export const value = "initial";',
         'static.js': 'console.log("unchanged")',
     }, async project => {
-        await project.config(`bundle: true, groups: [
-            { name: 'app', entryPoints: ['app.js'], outfile: 'dist/app.js' },
-            { name: 'static', entryPoints: ['static.js'], outfile: 'dist/static.js' }
-        ]`);
         const child = await project.api(`
             await build({
+                config: { bundle: true, groups: [
+                    { name: 'app', entryPoints: ['app.js'], outfile: 'dist/app.js' },
+                    { name: 'static', entryPoints: ['static.js'], outfile: 'dist/static.js' }
+                ] },
                 watch: true,
                 onBuildStart: async group => {
                     await delay(5);

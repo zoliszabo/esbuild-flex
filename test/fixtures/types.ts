@@ -23,7 +23,7 @@ const config: FlexConfig = {
     groups: [group, { entryPoints: [{ in: 'src/app.ts', out: 'app' }] }, { entryPoints: { app: 'src/app.ts' } }],
 };
 const apiOptions: BuildApiOptions = {
-    configPath: 'custom.config.cjs',
+    configFile: 'custom.config.cjs',
     watch: true,
     tags: ['dev'],
     async onBuildStart(group) { const name: string | undefined = group.name; void name; },
@@ -31,11 +31,19 @@ const apiOptions: BuildApiOptions = {
     async onAllBuildsComplete(results) { results.forEach(({ group, result }) => { void [group.tags, result.metafile]; }); },
 };
 const result: Promise<void> = build(apiOptions);
-void [config, result];
+const inlineOptions: BuildApiOptions = { config, tags: ['dev'] };
+const inlineResult: Promise<void> = build(inlineOptions);
+void [result, inlineResult];
 
 // Ensure declaration checking is active and still rejects invalid consumer options.
 // @ts-expect-error tags must be an array
 const invalidGroup: FlexGroup = { entryPoints: ['app.js'], tags: 'dev' };
 // @ts-expect-error unknown options must not be accepted
 const invalidConfig: FlexConfig = { groups: [group], unknownOption: true };
-void [invalidGroup, invalidConfig];
+// @ts-expect-error configFile must be a string
+const invalidConfigFile: BuildApiOptions = { configFile: 42 };
+// @ts-expect-error configPath is not a supported option
+const invalidConfigPath: BuildApiOptions = { configPath: 'custom.config.cjs' };
+// @ts-expect-error inline config must include groups
+const invalidInlineConfig: BuildApiOptions = { config: { minify: true } };
+void [invalidGroup, invalidConfig, invalidConfigFile, invalidConfigPath, invalidInlineConfig];

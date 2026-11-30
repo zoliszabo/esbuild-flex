@@ -4,7 +4,7 @@
  * To get autocomplete and type checking in your JavaScript config file, add this JSDoc comment:
  * @example
  * // esbuild-flex.config.js
- * /** @type {import('esbuild-flex').FlexConfig} *\/
+ * /** @type {import('@zoliszabo/esbuild-flex').FlexConfig} *\/
  * module.exports = {
  *   // Your config with full autocomplete support
  * }
@@ -105,10 +105,16 @@ export type OnAllBuildsCompleteCallback = (results: BuildResult[]) => void | Pro
  */
 export interface BuildApiOptions {
   /**
-   * Path to the configuration file
+   * Inline configuration. Cannot be combined with configFile.
+   */
+  config?: FlexConfig;
+
+  /**
+   * Path to the configuration file, used when config is omitted.
+   * Cannot be combined with config.
    * @default 'esbuild-flex.config.js'
    */
-  configPath?: string;
+  configFile?: string;
 
   /**
    * Enable watch mode

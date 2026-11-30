@@ -2,6 +2,29 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { success, withProject } = require('./helpers');
 
+test('inline config validation and conflicting config sources reject and allow recovery', async () => {
+    await withProject({ 'app.js': 'console.log(42)' }, async project => {
+        await project.config(`groups: [{ entryPoints: ['app.js'], outfile: 'dist/file.js' }]`);
+        const child = await project.api(`
+            const config = { groups: [{ entryPoints: ['app.js'], outfile: 'dist/inline.js' }] };
+            for (const watch of [false, true]) {
+                await assert.rejects(build({ config, configFile: 'missing.cjs', watch }),
+                    /Specify either config or configFile, not both/);
+            }
+            for (const invalidConfig of [null, {}, { groups: [] }]) {
+                await assert.rejects(build({ config: invalidConfig }), /config.groups must be a non-empty array/);
+            }
+            await assert.rejects(build({ config: { groups: [{}] } }), /must have an 'entryPoints' property/);
+            // Undefined fields from spread/default options do not conflict.
+            await build({ config, configFile: undefined });
+            await fs.access('dist/inline.js');
+            await build({ config: undefined, configFile: './esbuild-flex.config.js' });
+            await fs.access('dist/file.js');
+        `);
+        success(await child.done);
+    });
+});
+
 for (const [name, files, config, expected] of [
     ['missing input', {}, `groups: [{ entryPoints: ['missing.js'], outfile: 'dist/app.js' }]`, /Could not resolve/],
     ['syntax error', { 'app.js': 'export const = ;' }, `groups: [{ entryPoints: ['app.js'], outfile: 'dist/app.js' }]`, /Expected|Unexpected/],
@@ -76,7 +99,7 @@ for (const [name, config, expected] of [
             const options = name === 'unmatched tags' ? { tags: ['missing'] } : {};
             const child = await project.api(`
                 await assert.rejects(build(${JSON.stringify(options)}), ${expected.toString()});
-                await build({ configPath: './recovery.config.cjs' });
+                await build({ configFile: './recovery.config.cjs' });
                 await fs.access('dist/recovered.js');
             `);
             success(await child.done);

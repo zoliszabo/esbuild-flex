@@ -24,15 +24,21 @@ async function safeInvokeCallback(callback, args, callbackName) {
 }
 
 async function build(options = {}) {
+    const hasInlineConfig = options.config !== undefined;
+    if (hasInlineConfig && options.configFile !== undefined) {
+        throw new Error('Specify either config or configFile, not both');
+    }
+
     const isWatch = options.watch || false;
-    const configPath = path.resolve(process.cwd(), options.configPath || 'esbuild-flex.config.js');
     const filterTags = options.tags || null;
 
     // Extract callbacks from options
     const { onBuildStart, onBuildEnd, onAllBuildsComplete } = options;
 
     // Load and validate configuration
-    const userConfig = loadConfig(configPath);
+    const userConfig = hasInlineConfig
+        ? options.config
+        : loadConfig(path.resolve(process.cwd(), options.configFile || 'esbuild-flex.config.js'));
     validateConfig(userConfig);
 
     let { groups = [], ...rootConfig } = userConfig;
