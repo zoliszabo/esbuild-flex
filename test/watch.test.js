@@ -1,0 +1,76 @@
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const path = require('node:path');
+const { root, success, withProject } = require('./helpers');
+
+test('watch builds initially, rebuilds dependencies, and recovers from errors', async () => {
+    await withProject({
+        'app.js': 'import { value } from "./value.js"; console.log(value)',
+        'value.js': 'export const value = "initial";',
+        'static.js': 'console.log("unchanged")',
+    }, async project => {
+        await project.config(`bundle: true, groups: [
+            { name: 'app', entryPoints: ['app.js'], outfile: 'dist/app.js' },
+            { name: 'static', entryPoints: ['static.js'], outfile: 'dist/static.js' }
+        ]`);
+        const child = await project.api(`
+            await build({
+                watch: true,
+                onBuildStart: async group => {
+                    await delay(5);
+                    process.send({ event: 'start', group: group.name });
+                },
+                onBuildEnd: async (group, result) => {
+                    await delay(5);
+                    process.send({ event: 'end', group: group.name, errors: result.errors.length });
+                },
+                onAllBuildsComplete() { process.send({ event: 'all' }); }
+            });
+            process.send({ event: 'watching' });
+        `, { ipc: true, timeout: 45000 });
+        const ends = () => child.messages.filter(message => message.event === 'end');
+        await child.waitFor(() => ends().length >= 2 && child.messages.some(message => message.event === 'watching'));
+        assert.ok(ends().every(message => message.errors === 0));
+        assert.match(await project.read('dist/app.js'), /initial/);
+        const staticOutput = await project.read('dist/static.js');
+
+        await project.write('value.js', 'export const value = "updated";');
+        await child.waitFor(() => ends().length >= 3);
+        assert.equal(ends()[2].group, 'app');
+        assert.equal(ends()[2].errors, 0);
+        assert.match(await project.read('dist/app.js'), /updated/);
+
+        await project.write('value.js', 'export const = ;');
+        await child.waitFor(() => ends().length >= 4);
+        assert.equal(ends()[3].group, 'app');
+        assert.ok(ends()[3].errors > 0);
+
+        await project.write('value.js', 'export const value = "recovered";');
+        await child.waitFor(() => ends().length >= 5);
+        assert.equal(ends()[4].group, 'app');
+        assert.equal(ends()[4].errors, 0);
+        assert.match(await project.read('dist/app.js'), /recovered/);
+        assert.equal(await project.read('dist/static.js'), staticOutput);
+        assert.equal(ends().filter(message => message.group === 'static').length, 1);
+        assert.equal(child.messages.filter(message => message.event === 'start').length, ends().length);
+        assert.equal(child.messages.some(message => message.event === 'all'), false);
+        const result = await project.start(process.execPath, ['dist/app.js']).done;
+        success(result);
+        assert.equal(result.stdout.trim(), 'recovered');
+    });
+});
+
+test('CLI --watch honors tags and rebuilds selected inputs', async () => {
+    await withProject({ 'app.js': 'console.log("initial")' }, async project => {
+        await project.config(`groups: [
+            { tags: ['dev'], entryPoints: ['app.js'], outfile: 'dist/selected.js' },
+            { tags: ['prod'], entryPoints: ['missing.js'], outfile: 'dist/excluded.js' }
+        ]`);
+        const child = project.start(process.execPath, [path.join(root, 'src/cli.js'), '--watch', '--tags=dev'], { timeout: 45000 });
+        await child.waitFor(() => project.exists('dist/selected.js'));
+        assert.match(await project.read('dist/selected.js'), /initial/);
+        await project.write('app.js', 'console.log("updated")');
+        await child.waitFor(async () => (await project.read('dist/selected.js')).includes('updated'));
+        assert.equal(await project.exists('dist/excluded.js'), false);
+    });
+});

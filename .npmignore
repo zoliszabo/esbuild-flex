@@ -14,6 +14,8 @@ tests/
 *.test.js
 *.spec.js
 coverage/
+TODO.md
+docs/testing.md
 
 # CI/CD
 .github/

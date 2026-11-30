@@ -515,6 +515,11 @@ MIT
 
 Issues and PRs welcome!
 
+Run `npm ci` and `npm test` to check builds, watch mode, callbacks, and public
+types. `npm run test:package` additionally checks installation of the packed
+package and requires registry access. See [the testing guide](docs/testing.md)
+for coverage and the esbuild compatibility matrix.
+
 ---
 
 **Note:** This README was mostly AI-generated and while it has been verified, it may contain errors or inaccuracies. If you find any issues, please report them or submit a PR.

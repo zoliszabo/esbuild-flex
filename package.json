@@ -8,7 +8,8 @@
     "esbuild-flex": "./src/cli.js"
   },
   "scripts": {
-    "test": "echo \"Warning: no test specified\" && exit 0"
+    "test": "node --test test/build.test.js test/failure.test.js test/watch.test.js test/types.test.js",
+    "test:package": "node --test test/package.test.js"
   },
   "keywords": [
     "esbuild",
@@ -27,6 +28,9 @@
   "license": "MIT",
   "dependencies": {
     "esbuild": ">=0.22.0 <0.28.0"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3"
   },
   "engines": {
     "node": ">=18.0.0"

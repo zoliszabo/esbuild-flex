@@ -1,0 +1,39 @@
+name: Compatibility tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    name: Node ${{ matrix.node }} / esbuild ${{ matrix.esbuild }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        node: [18, 24]
+        esbuild: ['0.22.0', '0.27.7', '0.28.0', '0.28.2']
+        include:
+          - os: macos-latest
+            node: 24
+            esbuild: '0.28.2'
+          - os: windows-latest
+            node: 24
+            esbuild: '0.28.2'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - name: Install the esbuild version under test without changing the dependency contract
+        run: npm install --no-save --package-lock=false esbuild@${{ matrix.esbuild }}
+      - run: npm test
+      - run: npm run test:package
