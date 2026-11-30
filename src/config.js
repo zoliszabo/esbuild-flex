@@ -9,8 +9,7 @@ const { logger } = require('./logger');
  */
 function loadConfig(configPath) {
     if (!fs.existsSync(configPath)) {
-        logger.error(`Config file not found: ${configPath}`);
-        process.exit(1);
+        throw new Error(`Config file not found: ${configPath}`);
     }
 
     let userConfig = {};
@@ -18,8 +17,7 @@ function loadConfig(configPath) {
         userConfig = require(configPath) || {};
         logger.log(`Loaded config from ${configPath}`);
     } catch (e) {
-        logger.error('Invalid esbuild-flex.config.js file:', e.message);
-        process.exit(1);
+        throw new Error(`Invalid config file: ${configPath}: ${e.message}`, { cause: e });
     }
 
     return userConfig;
@@ -34,16 +32,14 @@ function loadConfig(configPath) {
  */
 function validateConfig(config) {
     if (!config.groups || !Array.isArray(config.groups) || config.groups.length === 0) {
-        logger.error('Config validation failed: config.groups must be a non-empty array');
-        process.exit(1);
+        throw new Error('Config validation failed: config.groups must be a non-empty array');
     }
 
     for (let i = 0; i < config.groups.length; i++) {
         const group = config.groups[i];
 
         if (!group.entryPoints) {
-            logger.error(`Config validation failed: config.groups[${i}] must have an 'entryPoints' property`);
-            process.exit(1);
+            throw new Error(`Config validation failed: config.groups[${i}] must have an 'entryPoints' property`);
         }
 
         // Validate entryPoints is either an array or an object
@@ -52,20 +48,17 @@ function validateConfig(config) {
         const isObject = typeof group.entryPoints === 'object' && group.entryPoints !== null;
 
         if (!isArray && !isObject) {
-            logger.error(`Config validation failed: config.groups[${i}].entryPoints must be an array or object`);
-            process.exit(1);
+            throw new Error(`Config validation failed: config.groups[${i}].entryPoints must be an array or object`);
         }
 
         // If it's an array, check it's not empty
         if (isArray && group.entryPoints.length === 0) {
-            logger.error(`Config validation failed: config.groups[${i}].entryPoints array must not be empty`);
-            process.exit(1);
+            throw new Error(`Config validation failed: config.groups[${i}].entryPoints array must not be empty`);
         }
 
         // If it's an object (Record format), check it has at least one key
         if (isObject && !isArray && Object.keys(group.entryPoints).length === 0) {
-            logger.error(`Config validation failed: config.groups[${i}].entryPoints object must not be empty`);
-            process.exit(1);
+            throw new Error(`Config validation failed: config.groups[${i}].entryPoints object must not be empty`);
         }
     }
 }

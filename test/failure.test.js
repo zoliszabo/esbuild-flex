@@ -55,16 +55,32 @@ test('watch setup failure releases already-created contexts', async () => {
     });
 });
 
-for (const [name, config, args, expected] of [
-    ['missing config', null, [], /Config file not found/],
-    ['empty groups', 'groups: []', [], /non-empty array/],
-    ['empty entry points', 'groups: [{ entryPoints: [] }]', [], /must not be empty/],
-    ['unmatched tags', `groups: [{ entryPoints: ['app.js'], tags: ['dev'] }]`, ['--tags=missing'], /No groups found/],
-    ['conflicting verbosity', null, ['--verbose', '--silent'], /both --verbose AND --silent/],
+for (const [name, config, expected] of [
+    ['missing config', null, /Config file not found/],
+    ['malformed config', 'groups: [', /Invalid config file/],
+    ['throwing config', `groups: (() => { throw new Error('config execution failed'); })()`, /config execution failed/],
+    ['missing config dependency', `groups: require('./missing-dependency.cjs')`, /Cannot find module/],
+    ['missing groups', '', /non-empty array/],
+    ['non-array groups', 'groups: {}', /non-empty array/],
+    ['empty groups', 'groups: []', /non-empty array/],
+    ['missing entry points', 'groups: [{}]', /must have an 'entryPoints' property/],
+    ['invalid entry points', `groups: [{ entryPoints: 'app.js' }]`, /must be an array or object/],
+    ['empty entry point array', 'groups: [{ entryPoints: [] }]', /must not be empty/],
+    ['empty entry point record', 'groups: [{ entryPoints: {} }]', /must not be empty/],
+    ['unmatched tags', `groups: [{ entryPoints: ['app.js'], tags: ['dev'] }]`, /No groups found/],
 ]) {
-    test(`CLI reports ${name}`, async () => {
-        await withProject({}, async project => {
-            if (config) await project.config(config);
+    test(`${name} rejects the API, allows recovery, and fails the CLI`, async () => {
+        await withProject({ 'app.js': 'console.log(42)' }, async project => {
+            if (config !== null) await project.config(config);
+            await project.config(`groups: [{ entryPoints: ['app.js'], outfile: 'dist/recovered.js' }]`, 'recovery.config.cjs');
+            const options = name === 'unmatched tags' ? { tags: ['missing'] } : {};
+            const child = await project.api(`
+                await assert.rejects(build(${JSON.stringify(options)}), ${expected.toString()});
+                await build({ configPath: './recovery.config.cjs' });
+                await fs.access('dist/recovered.js');
+            `);
+            success(await child.done);
+            const args = name === 'unmatched tags' ? ['--tags=missing'] : [];
             const result = await project.cli(args);
             assert.equal(result.signal, null, result.stderr);
             assert.equal(result.code, 1, result.stderr);
@@ -72,6 +88,15 @@ for (const [name, config, args, expected] of [
         });
     });
 }
+
+test('CLI reports conflicting verbosity', async () => {
+    await withProject({}, async project => {
+        const result = await project.cli(['--verbose', '--silent']);
+        assert.equal(result.signal, null, result.stderr);
+        assert.equal(result.code, 1, result.stderr);
+        assert.match(result.stderr, /both --verbose AND --silent/);
+    });
+});
 
 test('allowOverwrite:true is passed through to esbuild', async () => {
     const source = 'const originalValue = 42; console.log(originalValue);\n';

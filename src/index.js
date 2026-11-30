@@ -52,8 +52,7 @@ async function build(options = {}) {
         logger.log(`Filtered ${originalCount} group(s) to ${groups.length} group(s) matching tag(s): ${filterTags.join(', ')}`);
 
         if (groups.length === 0) {
-            logger.error(`No groups found matching tags: ${filterTags.join(', ')}`);
-            process.exit(1);
+            throw new Error(`No groups found matching tags: ${filterTags.join(', ')}`);
         }
     }
     const globalConfig = {
