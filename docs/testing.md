@@ -59,6 +59,10 @@ installs the tarball into clean consumer projects, once normally and once with
 CLI, programmatic builds, executable outputs, and the declarations shipped in the
 package. It does not inspect esbuild's internal binary filenames or layout.
 
+Before installation, it checks that the tarball contains the runtime sources,
+public declarations, package metadata, README, and license. Files outside that
+allowlist, including local tooling and development documentation, fail the check.
+
 Consumer overrides select the exact esbuild version installed in the checkout,
 including candidates outside the declared dependency range. They do not alter
 the package's dependency contract. Omitting optional dependencies checks that our

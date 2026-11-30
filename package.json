@@ -7,6 +7,12 @@
   "bin": {
     "esbuild-flex": "./src/cli.js"
   },
+  "files": [
+    "src/",
+    "esbuild-flex.config.d.ts",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "test": "node --test test/build.test.js test/failure.test.js test/watch.test.js test/types.test.js",
     "test:package": "node --test test/package.test.js"

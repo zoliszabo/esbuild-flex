@@ -18,6 +18,15 @@ test('packed package installs and builds normally and without optional dependenc
         ], { timeout: 120000 }).done;
         success(packed);
         const [metadata] = JSON.parse(packed.stdout);
+        const packedFiles = new Set(metadata.files.map(file => file.path));
+        const rootFiles = new Set(['package.json', 'README.md', 'LICENSE', 'esbuild-flex.config.d.ts']);
+        for (const filename of [...rootFiles, 'src/index.js', 'src/cli.js', 'src/logger.d.ts']) {
+            assert.ok(packedFiles.has(filename), `Package is missing ${filename}`);
+        }
+        for (const filename of packedFiles) {
+            assert.ok(rootFiles.has(filename) || filename.startsWith('src/'),
+                `Package contains an unexpected file: ${filename}`);
+        }
         const tarball = packing.path(metadata.filename);
 
         for (const omitOptional of [false, true]) {
