@@ -66,69 +66,79 @@ async function build(options = {}) {
     const contexts = [];
     const buildResults = []; // Store results for onAllBuildsComplete callback
 
-    for (let i = 0; i < groups.length; i++) {
-        const group = groups[i];
+    let watching = false;
+    try {
+        for (let i = 0; i < groups.length; i++) {
+            const group = { ...groups[i] };
 
-        const esbuildOptions = resolveEsbuildOptions(globalConfig, group);
+            const esbuildOptions = resolveEsbuildOptions(globalConfig, group);
 
-        // Add label to group for logging. The `group` object can be altered only after esbuildOptions is built.
-        group.label = `group #${i + 1}` + (group.name ? ` (${group.name})` : '');
+            // Label the copy after resolving options so internal metadata never reaches esbuild.
+            group.label = `group #${i + 1}` + (group.name ? ` (${group.name})` : '');
 
-        // Add plugin for build result logging and callbacks
-        const plugins = esbuildOptions.plugins || [];
-        plugins.push({
-            name: 'esbuild-flex-build-logger',
-            setup(build) {
-                build.onStart(async () => {
-                    logger.log(); // Leave one empty line.
-                    logger.log(`> Building ${group.label}...`);
+            // Add plugin for build result logging and callbacks
+            const plugins = [...(esbuildOptions.plugins || [])];
+            plugins.push({
+                name: 'esbuild-flex-build-logger',
+                setup(build) {
+                    build.onStart(async () => {
+                        logger.log(); // Leave one empty line.
+                        logger.log(`> Building ${group.label}...`);
 
-                    // Invoke user's onBuildStart callback
-                    await safeInvokeCallback(onBuildStart, [group], 'onBuildStart');
-                });
+                        // Invoke user's onBuildStart callback
+                        await safeInvokeCallback(onBuildStart, [group], 'onBuildStart');
+                    });
 
-                build.onEnd(async (result) => {
-                    logBuildResult(result, group);
+                    build.onEnd(async (result) => {
+                        logBuildResult(result, group);
 
-                    // Store result for onAllBuildsComplete callback
-                    if (!isWatch) {
-                        buildResults.push({ group, result });
-                    }
+                        // Store result for onAllBuildsComplete callback
+                        if (!isWatch) {
+                            buildResults.push({ group, result });
+                        }
 
-                    // Invoke user's onBuildEnd callback
-                    await safeInvokeCallback(onBuildEnd, [group, result], 'onBuildEnd');
-                });
-            },
-        });
+                        // Invoke user's onBuildEnd callback
+                        await safeInvokeCallback(onBuildEnd, [group, result], 'onBuildEnd');
+                    });
+                },
+            });
 
-        // Create a single context for all entry points in this group
-        // esbuild natively handles glob patterns in entryPoints
-        const ctx = await createContext({
-            ...esbuildOptions,
-            plugins,
-            entryPoints: group.entryPoints,
-        });
+            // Create a single context for all entry points in this group
+            // esbuild natively handles glob patterns in entryPoints
+            const ctx = await createContext({
+                ...esbuildOptions,
+                plugins,
+                entryPoints: group.entryPoints,
+            });
 
-        contexts.push(ctx);
+            contexts.push(ctx);
 
-        if (!isWatch) {
-            // Trigger initial build for non-watch mode
-            await ctx.rebuild();
-            await ctx.dispose();
+            if (!isWatch) {
+                // Trigger initial build for non-watch mode
+                await ctx.rebuild();
+                await ctx.dispose();
+                contexts.pop();
+            }
         }
-    }
 
-    // Invoke onAllBuildsComplete callback for non-watch mode
-    if (!isWatch && onAllBuildsComplete) {
-        await safeInvokeCallback(onAllBuildsComplete, [buildResults], 'onAllBuildsComplete');
-    }
+        // Invoke onAllBuildsComplete callback for non-watch mode
+        if (!isWatch && onAllBuildsComplete) {
+            await safeInvokeCallback(onAllBuildsComplete, [buildResults], 'onAllBuildsComplete');
+        }
 
-    if (isWatch) {
-        // In watch mode, ctx.watch() will trigger the initial build
-        logger.log(); // Leave one empty line.
-        logger.log('[WATCH MODE] Starting watch mode...');
-        await Promise.all(contexts.map(ctx => ctx.watch()));
-        logger.info('[WATCH MODE] Started. Watching for changes...');
+        if (isWatch) {
+            // In watch mode, ctx.watch() will trigger the initial build
+            logger.log(); // Leave one empty line.
+            logger.log('[WATCH MODE] Starting watch mode...');
+            await Promise.all(contexts.map(ctx => ctx.watch()));
+            watching = true;
+            logger.info('[WATCH MODE] Started. Watching for changes...');
+        }
+    } finally {
+        // Successful watches stay alive; failed builds and watch setup must release their contexts.
+        if (!watching) {
+            await Promise.all(contexts.map(ctx => ctx.dispose()));
+        }
     }
 }
 
