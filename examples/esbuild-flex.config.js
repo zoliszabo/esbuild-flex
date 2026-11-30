@@ -1,6 +1,6 @@
 // esbuild-flex.config.js
 
-/** @type {import('esbuild-flex').FlexConfig} */
+/** @type {import('@zoliszabo/esbuild-flex').FlexConfig} */
 module.exports = {
     // Global defaults (can be overridden per group)
     target: 'es2018',

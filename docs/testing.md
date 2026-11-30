@@ -31,6 +31,8 @@ compiler transformations and esbuild's internal binary layout belong to upstream
   overrides, bundling, minification, sourcemaps, and output naming.
 - Entry-point arrays, input/output pairs, records, and globs.
 - Custom config paths and tag filtering through the CLI.
+- Inline configuration without a config file, configFile selection, conflicting
+  config sources, validation, and reusable inline configs with plugins/callbacks.
 - A real virtual-module plugin shared between groups; asynchronous callbacks,
   callback counts, completion results, and repeated builds using a cached config.
 - In-memory outputs, metafiles, fallback logging, warnings, and verbosity.

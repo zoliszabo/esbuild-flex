@@ -7,7 +7,7 @@
  * - Useful for triggering browser reloads, notifications, etc.
  */
 
-const { build } = require('../src/index.js');
+const { build } = require('@zoliszabo/esbuild-flex');
 
 async function watchWithCallbacks() {
     console.log('Starting watch mode with callbacks...\n');
@@ -15,20 +15,20 @@ async function watchWithCallbacks() {
     let buildCount = 0;
 
     await build({
-        configPath: './esbuild-flex.config.js',
+        configFile: './esbuild-flex.config.js',
         watch: true,
 
         onBuildStart: (group) => {
             buildCount++;
-            console.log(`[WATCH] Build #${buildCount} started for: ${group.name || group.label}`);
+            console.log(`[WATCH] Build #${buildCount} started for: ${group.name || 'unnamed group'}`);
         },
 
         onBuildEnd: (group, result) => {
             if (result.errors.length > 0) {
-                console.log(`[WATCH] Build failed for: ${group.name || group.label}`);
+                console.log(`[WATCH] Build failed for: ${group.name || 'unnamed group'}`);
                 // Could send desktop notification here
             } else {
-                console.log(`[WATCH] Build succeeded for: ${group.name || group.label}`);
+                console.log(`[WATCH] Build succeeded for: ${group.name || 'unnamed group'}`);
                 // Could trigger browser reload here
                 // Could send success notification here
             }

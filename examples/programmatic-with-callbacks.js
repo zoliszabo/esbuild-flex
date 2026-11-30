@@ -7,7 +7,7 @@
  * - Perform custom actions after builds complete
  */
 
-const { build } = require('../src/index.js');
+const { build } = require('@zoliszabo/esbuild-flex');
 
 async function runBuildWithCallbacks() {
     console.log('Starting build with callbacks...\n');
@@ -15,23 +15,23 @@ async function runBuildWithCallbacks() {
     const startTimes = new Map();
 
     await build({
-        configPath: './esbuild-flex.config.js',
+        configFile: './esbuild-flex.config.js',
 
         // Called before each group starts building
         onBuildStart: (group) => {
-            startTimes.set(group.label, Date.now());
-            console.log(`[CALLBACK] Starting: ${group.name || group.label}`);
+            startTimes.set(group, Date.now());
+            console.log(`[CALLBACK] Starting: ${group.name || 'unnamed group'}`);
         },
 
         // Called after each group finishes building
         onBuildEnd: (group, result) => {
-            const duration = Date.now() - startTimes.get(group.label);
+            const duration = Date.now() - startTimes.get(group);
 
             if (result.errors.length > 0) {
-                console.log(`[CALLBACK] Failed: ${group.name || group.label} (${duration}ms)`);
+                console.log(`[CALLBACK] Failed: ${group.name || 'unnamed group'} (${duration}ms)`);
                 console.log(`[CALLBACK] Errors: ${result.errors.length}`);
             } else {
-                console.log(`[CALLBACK] Completed: ${group.name || group.label} (${duration}ms)`);
+                console.log(`[CALLBACK] Completed: ${group.name || 'unnamed group'} (${duration}ms)`);
 
                 if (result.metafile) {
                     const outputCount = Object.keys(result.metafile.outputs).length;

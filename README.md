@@ -13,7 +13,7 @@ Run different esbuild configurations for different parts of your project - each 
 ## Installation
 
 ```bash
-npm install --save-dev esbuild-flex
+npm install --save-dev @zoliszabo/esbuild-flex
 ```
 
 ## Usage
@@ -26,12 +26,14 @@ esbuild-flex can be used in two ways:
 
 The CLI is the simplest way to use esbuild-flex. It reads your config file and runs the build.
 
+After installation, the executable is named `esbuild-flex`. Use that name in npm scripts and with `npx`, as shown below.
+
 #### 1. Create `esbuild-flex.config.js`
 
 Add the `@type` comment for full autocomplete and type checking in your editor ([see full example](examples/esbuild-flex.config.js)):
 
 ```javascript
-/** @type {import('esbuild-flex').FlexConfig} */
+/** @type {import('@zoliszabo/esbuild-flex').FlexConfig} */
 module.exports = {
     // Global defaults (apply to all groups)
     target: 'es2018',
@@ -138,10 +140,12 @@ For advanced use cases, you can use esbuild-flex programmatically in your Node.j
 - Run builds conditionally based on runtime logic
 - Orchestrate complex build pipelines with pre/post-build tasks
 
+Pass a configuration object with `config`, or select a CommonJS configuration file (`module.exports`) with `configFile`. Calling `build()` without either option loads `esbuild-flex.config.js` from the current working directory. Relative config file paths also resolve from the current working directory.
+
 #### Basic Programmatic Usage
 
 ```javascript
-const { build } = require('esbuild-flex');
+const { build } = require('@zoliszabo/esbuild-flex');
 
 // Using a config file
 async function runBuild() {
@@ -161,35 +165,36 @@ runBuild();
 
 #### Inline Configuration
 
-You can also pass the configuration directly without a config file:
+Pass a configuration object directly from your build script:
 
 ```javascript
-const { build } = require('esbuild-flex');
+const { build } = require('@zoliszabo/esbuild-flex');
 
-async function runBuild() {
-    await build({
-        config: {
-            target: 'es2020',
-            sourcemap: true,
-            groups: [
-                {
-                    name: 'App',
-                    entryPoints: ['src/app.js'],
-                    outdir: 'dist',
-                    bundle: true,
-                }
-            ]
-        }
-    });
-}
-
-runBuild();
+build({
+    config: {
+        target: 'es2020',
+        sourcemap: true,
+        groups: [
+            {
+                name: 'App',
+                entryPoints: ['src/app.js'],
+                outdir: 'dist',
+                bundle: true,
+            }
+        ]
+    }
+}).catch(error => {
+    console.error('Build failed:', error);
+    process.exitCode = 1;
+});
 ```
+
+Relative entry points and output paths use the current working directory. Set `absWorkingDir` in the configuration to use a different directory. Inline configuration supports the same options, plugins, tags, callbacks, and watch mode as file configuration.
 
 #### Watch Mode Programmatically
 
 ```javascript
-const { build } = require('esbuild-flex');
+const { build } = require('@zoliszabo/esbuild-flex');
 
 async function startWatching() {
     await build({
@@ -199,13 +204,16 @@ async function startWatching() {
     console.log('Watching for changes...');
 }
 
-startWatching();
+startWatching().catch(error => {
+    console.error('Watch setup failed:', error);
+    process.exitCode = 1;
+});
 ```
 
 #### Filtering by Tags Programmatically
 
 ```javascript
-const { build } = require('esbuild-flex');
+const { build } = require('@zoliszabo/esbuild-flex');
 
 async function buildProduction() {
     await build({
@@ -214,47 +222,44 @@ async function buildProduction() {
     });
 }
 
-buildProduction();
+buildProduction().catch(error => {
+    console.error('Build failed:', error);
+    process.exitCode = 1;
+});
 ```
 
 #### Dynamic Configuration
 
-Generate configurations dynamically based on environment or other factors:
+Put environment-dependent options in `esbuild-flex.config.js`:
 
 ```javascript
-const { build } = require('esbuild-flex');
+const env = process.env.NODE_ENV || 'development';
+const isDev = env === 'development';
 
-async function buildForEnvironment(env) {
-    const isDev = env === 'development';
-    
-    await build({
-        config: {
-            target: isDev ? 'es2020' : 'es2015',
-            sourcemap: isDev,
-            minify: !isDev,
-            groups: [
-                {
-                    name: `${env} build`,
-                    entryPoints: ['src/app.js'],
-                    outdir: `dist/${env}`,
-                    bundle: true,
-                    define: {
-                        'process.env.NODE_ENV': JSON.stringify(env)
-                    }
-                }
-            ]
+module.exports = {
+    target: isDev ? 'es2020' : 'es2015',
+    sourcemap: isDev,
+    minify: !isDev,
+    groups: [
+        {
+            name: `${env} build`,
+            entryPoints: ['src/app.js'],
+            outdir: `dist/${env}`,
+            bundle: true,
+            define: {
+                'process.env.NODE_ENV': JSON.stringify(env)
+            }
         }
-    });
-}
-
-// Usage
-buildForEnvironment(process.env.NODE_ENV || 'development');
+    ]
+};
 ```
+
+Set `NODE_ENV` before starting the build process.
 
 #### Integration with Custom Build Scripts
 
 ```javascript
-const { build } = require('esbuild-flex');
+const { build } = require('@zoliszabo/esbuild-flex');
 const fs = require('fs').promises;
 
 async function customBuildPipeline() {
@@ -286,9 +291,9 @@ customBuildPipeline().catch(error => {
 You can use callbacks to track build progress and handle results programmatically:
 
 ```javascript
-const { build } = require('esbuild-flex');
+const { build } = require('@zoliszabo/esbuild-flex');
 
-await build({
+build({
     configFile: './esbuild-flex.config.js',
 
     // Called before each group starts building
@@ -309,6 +314,9 @@ await build({
     onAllBuildsComplete: (results) => {
         console.log(`Built ${results.length} groups`);
     }
+}).catch(error => {
+    console.error('Build failed:', error);
+    process.exitCode = 1;
 });
 ```
 
@@ -326,11 +334,15 @@ The `build()` function accepts an options object with the following properties:
 | `configFile` | `string` | Path to config file (default: `'esbuild-flex.config.js'`) |
 | `watch` | `boolean` | Enable watch mode (default: `false`) |
 | `tags` | `string[]` | Filter groups by tags |
-| `onBuildStart` | `(group) => void` | Callback invoked before each group starts building |
-| `onBuildEnd` | `(group, result) => void` | Callback invoked after each group finishes building |
-| `onAllBuildsComplete` | `(results) => void` | Callback invoked after all groups finish (non-watch mode only) |
+| `onBuildStart` | `(group) => void \| Promise<void>` | Callback invoked before each group starts building |
+| `onBuildEnd` | `(group, result) => void \| Promise<void>` | Callback invoked after each group finishes building |
+| `onAllBuildsComplete` | `(results) => void \| Promise<void>` | Callback invoked after all groups finish (non-watch mode only) |
 
-**Note:** You must provide either `config` or `configFile`, but not both.
+Supply either `config` or `configFile`, or omit both to use the default config file. Supplying both rejects the promise.
+
+`build()` returns `Promise<void>`. In non-watch mode it resolves after all groups and callbacks finish, or rejects if configuration loading, validation, a build, or a callback fails. Build results are available through callbacks.
+
+In watch mode, the promise resolves after watching is set up; initial builds and subsequent rebuilds report their results through `onBuildEnd`.
 
 ### CLI vs Programmatic API: When to Use Which?
 
