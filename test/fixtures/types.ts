@@ -1,4 +1,6 @@
 import { build, FlexConfig, FlexGroup, BuildApiOptions } from '../../esbuild-flex.config';
+// @ts-expect-error the package does not export a default configuration
+import defaultConfig from '../../esbuild-flex.config';
 import { BuildOptions } from 'esbuild';
 
 const options: BuildOptions = { bundle: true, minify: true, sourcemap: 'external' };
@@ -33,7 +35,7 @@ const apiOptions: BuildApiOptions = {
 const result: Promise<void> = build(apiOptions);
 const inlineOptions: BuildApiOptions = { config, tags: ['dev'] };
 const inlineResult: Promise<void> = build(inlineOptions);
-void [result, inlineResult];
+void [result, inlineResult, defaultConfig];
 
 // Ensure declaration checking is active and still rejects invalid consumer options.
 // @ts-expect-error tags must be an array

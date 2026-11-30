@@ -38,7 +38,10 @@ test('packed package installs and builds normally and without optional dependenc
                 };`,
                 'smoke.cjs': `
                     const assert = require('node:assert/strict');
-                    const { build } = require(${JSON.stringify(name)});
+                    const api = require(${JSON.stringify(name)});
+                    assert.equal(typeof api.build, 'function');
+                    assert.equal('default' in api, false);
+                    const { build } = api;
                     async function smoke() {
                         await build({ configFile: './api.config.cjs', onAllBuildsComplete(results) {
                             assert.equal(results.length, 1);
@@ -68,7 +71,7 @@ test('packed package installs and builds normally and without optional dependenc
 
                 // Compile against the declarations that actually shipped in the tarball.
                 const fixture = await fs.readFile(path.join(__dirname, 'fixtures/types.ts'), 'utf8');
-                await consumer.write('types.ts', fixture.replace('../../esbuild-flex.config', name));
+                await consumer.write('types.ts', fixture.replaceAll('../../esbuild-flex.config', name));
                 success(await consumer.start(process.execPath, [
                     require.resolve('typescript/bin/tsc'),
                     '--noEmit', '--strict', '--target', 'es2020', '--module', 'commonjs', 'types.ts',

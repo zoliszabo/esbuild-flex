@@ -161,6 +161,3 @@ export interface FlexConfig extends Omit<BuildOptions, 'entryPoints'> {
  * @param options - Build options including callbacks
  */
 export function build(options?: BuildApiOptions): Promise<void>;
-
-declare const config: FlexConfig;
-export default config;
